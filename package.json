@@ -1,11 +1,11 @@
 {
   "name": "marketplace-sales-csv",
   "version": "1.0.0",
-  "description": "Reads the sales files US sellers download from eBay, Etsy, Poshmark, Mercari, Depop, Whatnot and Amazon into one shape, in cents.",
+  "description": "Reads the sales files US sellers download from eBay, Etsy, Poshmark, Mercari, Depop, Whatnot, Amazon, TikTok Shop, Shopify and PayPal into one shape, in cents.",
   "license": "MIT",
   "homepage": "https://matchmyk.vercel.app",
   "repository": "github:gpgprogrammer/marketplace-sales-csv",
-  "keywords": ["ebay", "etsy", "poshmark", "mercari", "depop", "whatnot", "amazon", "csv", "1099-k", "reseller", "bookkeeping"],
+  "keywords": ["ebay", "etsy", "poshmark", "mercari", "depop", "whatnot", "amazon", "tiktok-shop", "shopify", "paypal", "csv", "1099-k", "reseller", "bookkeeping"],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": ["dist"],

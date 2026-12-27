@@ -24,11 +24,18 @@ export function ordersBySale(txns: Txn[]): Map<string, Share[]> {
   const id = (t: Txn) => `${t.platform}|${t.orderId}`;
   const sales = new Map<string, Txn[]>();
   const out = new Map<string, Share[]>();
-  for (const t of txns) if (t.kind === "sale" && t.orderId) sales.set(id(t), [...(sales.get(id(t)) ?? []), t]);
+  for (const t of txns) {
+    if (t.kind !== "sale" || !t.orderId) continue;
+    const list = sales.get(id(t));
+    if (list) list.push(t);
+    else sales.set(id(t), [t]);
+  }
   for (const row of txns) {
     if (row.kind === "sale" || row.kind === "movement" || !row.orderId) continue;
-    const all = sales.get(id(row));
-    if (!all) continue;
+    const found = sales.get(id(row));
+    if (!found) continue;
+    const same = row.group ? found.filter((s) => s.group === row.group) : [];
+    const all = same.length ? same : found;
     const named = all.filter((s) => (row.sku ? s.sku === row.sku : s.title === row.title));
     const to = named.length ? named : all;
     const prices = to.map((s) => Math.max(0, soldFor(s)));
@@ -43,7 +50,9 @@ export function ordersBySale(txns: Txn[]): Map<string, Share[]> {
         if (mine) parts[k] = mine;
       }
       before = after;
-      out.set(s.key, [...(out.get(s.key) ?? []), { row, parts }]);
+      const list = out.get(s.key);
+      if (list) list.push({ row, parts });
+      else out.set(s.key, [{ row, parts }]);
     });
   }
   return out;
@@ -51,7 +60,10 @@ export function ordersBySale(txns: Txn[]): Map<string, Share[]> {
 
 export interface SaleState {
   sold: Cents;
+  /** Money back to the buyer, without any sales tax the seller had collected. */
   refunded: Cents;
+  /** Sales tax the seller had collected and gave back with the refund. */
+  taxBack: Cents;
   /** Selling costs tied to this sale, as a negative number. */
   fees: Cents;
   /** The day refunds reached the whole price, if they did. */
@@ -61,17 +73,20 @@ export interface SaleState {
 /** Where a sale ended up once its refunds and fees are counted, up to a given day. */
 export function saleState(sale: Txn, shares: Share[] = [], until = "9999"): SaleState {
   const sold = soldFor(sale);
+  const tax = sale.parts.sellerTax ?? 0;
+  let back = 0;
   let refunded = 0;
   let fees = 0;
   let refundedOn: string | null = null;
   const rows = [{ row: sale, parts: sale.parts }, ...shares].filter((s) => s.row.date <= until).sort((a, b) => a.row.date.localeCompare(b.row.date));
   for (const s of rows) {
     fees += pick(s.parts, ...SELLING);
-    const back = -pick(s.parts, "refund", "dispute");
-    refunded += back;
+    back -= pick(s.parts, "refund", "dispute");
+    // The refund row is one number, so tax the seller collected comes back in proportion.
+    refunded = tax > 0 && sold > 0 ? back - Math.round((back * tax) / (sold + tax)) : back;
     // A dispute the seller wins gives the money back, so this can go either way.
     if (sold > 0 && refunded >= sold) refundedOn ??= s.row.date;
     else refundedOn = null;
   }
-  return { sold, refunded, fees, refundedOn };
+  return { sold, refunded, taxBack: back - refunded, fees, refundedOn };
 }

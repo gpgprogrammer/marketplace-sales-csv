@@ -26,13 +26,17 @@ export function parsePoshmark(sheet: Sheet, t: Table): ParsedFile {
     }
     const parts: Parts = {};
     add(parts, "item", price);
-    add(parts, "label", -Math.abs(t.money(row, "seller shipping discount")));
-    add(parts, "label", -Math.abs(t.money(row, "upgraded shipping label fee")));
-    add(parts, "label", -Math.abs(t.money(row, "packaging fee")));
-    // Poshmark doesn't print its commission; it is whatever is left between price and earnings.
-    const fee = price + (parts.label ?? 0) - net;
-    add(parts, "commission", -fee);
-    if (fee < 0 || (price > 0 && fee > Math.max(300, Math.round(price * 0.27)))) odd++;
+    // Poshmark has no refund rows. A sale that earned nothing went back to the buyer.
+    if (net === 0 && price > 300) add(parts, "refund", -price);
+    else {
+      add(parts, "label", -Math.abs(t.money(row, "seller shipping discount")));
+      add(parts, "label", -Math.abs(t.money(row, "upgraded shipping label fee")));
+      add(parts, "label", -Math.abs(t.money(row, "packaging fee")));
+      // Poshmark doesn't print its commission; it is whatever is left between price and earnings.
+      const fee = price + (parts.label ?? 0) - net;
+      add(parts, "commission", -fee);
+      if (fee < 0 || (price > 0 && fee > Math.max(300, Math.round(price * 0.27)))) odd++;
+    }
     c.push({
       // Earnings can change after a refund, so they stay out of the identity.
       identity: [orderId || `${date}~${price}`, t.text(row, "listing title"), t.text(row, "sku")].join("~"),
@@ -61,6 +65,7 @@ export const matchMercari = (s: Sheet): Table | null => Table.find(s.rows, ["ite
 export function parseMercari(sheet: Sheet, t: Table): ParsedFile {
   const c = new Collector("mercari", sheet.file);
   const waiting = new Map<string, { n: number; total: Cents }>();
+  const undone = new Map<string, number>();
   for (const { row, line } of t.body()) {
     const id = t.text(row, "item id");
     const status = t.text(row, "order status").toLowerCase();
@@ -74,7 +79,9 @@ export function parseMercari(sheet: Sheet, t: Table): ParsedFile {
     const identity = [id, t.text(row, "sold date")].join("~");
     if (/cancel/.test(status)) {
       const when = parseDate(t.text(row, "canceled date", "cancelled date")) ?? parseDate(t.text(row, "sold date"));
-      if (when) c.out.cancelled.push({ key: `mercari|${identity}|1`, date: when, item: price, shipping: buyerShip, tax });
+      const n = (undone.get(identity) ?? 0) + 1;
+      undone.set(identity, n);
+      if (when) c.out.cancelled.push({ key: `mercari|${identity}|${n}`, date: when, item: price, shipping: buyerShip, tax });
       c.skip("Cancelled orders");
       continue;
     }

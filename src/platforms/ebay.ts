@@ -25,8 +25,13 @@ export function parseEbay(sheet: Sheet, t: Table): ParsedFile {
   const folded = new Set<number>();
   const parents = new Map<string, number[]>();
   let converted = 0;
+  const file = <K, V>(m: Map<K, V[]>, k: K, v: V) => {
+    const list = m.get(k);
+    if (list) list.push(v);
+    else m.set(k, [v]);
+  };
   const typeAndOrder = (row: string[]) => `${t.text(row, "type")}|${t.text(row, "order number")}`;
-  for (const { row, line } of t.body()) if (t.maybeMoney(row, "net amount") !== null) parents.set(typeAndOrder(row), [...(parents.get(typeAndOrder(row)) ?? []), line]);
+  for (const { row, line } of t.body()) if (t.maybeMoney(row, "net amount") !== null) file(parents, typeAndOrder(row), line);
   let parent = -1;
   let parentKey = "";
   for (const { row, line } of t.body()) {
@@ -39,7 +44,7 @@ export function parseEbay(sheet: Sheet, t: Table): ParsedFile {
       const only = parents.get(key);
       const to = key === parentKey ? parent : only?.length === 1 ? only[0] : null;
       if (to === null) continue;
-      details.set(to, [...(details.get(to) ?? []), row]);
+      file(details, to, row);
       folded.add(line);
     }
   }

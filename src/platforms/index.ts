@@ -4,6 +4,7 @@ import { matchAmazon, parseAmazon } from "./amazon";
 import { matchEbay, parseEbay } from "./ebay";
 import { matchEtsy, parseEtsy } from "./etsy";
 import { matchDepop, matchMercari, matchPoshmark, matchWhatnot, matchWhatnotLedger, parseDepop, parseMercari, parsePoshmark, parseWhatnot, parseWhatnotLedger } from "./resale";
+import { matchPaypal, matchShopify, matchTiktok, parsePaypal, parseShopify, parseTiktok } from "./shops";
 
 const PARSERS: Array<{ id: PlatformId; match: (s: Sheet) => Table | null; parse: (s: Sheet, t: Table, o?: ParseOptions) => ParsedFile }> = [
   { id: "ebay", match: matchEbay, parse: parseEbay },
@@ -14,6 +15,9 @@ const PARSERS: Array<{ id: PlatformId; match: (s: Sheet) => Table | null; parse:
   { id: "poshmark", match: matchPoshmark, parse: parsePoshmark },
   { id: "depop", match: matchDepop, parse: parseDepop },
   { id: "etsy", match: matchEtsy, parse: parseEtsy },
+  { id: "tiktok", match: matchTiktok, parse: parseTiktok },
+  { id: "shopify", match: matchShopify, parse: parseShopify },
+  { id: "paypal", match: matchPaypal, parse: parsePaypal },
 ];
 
 /** Files sellers often grab by mistake, with where to find the right one. */

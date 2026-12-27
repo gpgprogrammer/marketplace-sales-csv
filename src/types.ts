@@ -1,6 +1,6 @@
 import type { Cents } from "./money";
 
-export type PlatformId = "ebay" | "etsy" | "poshmark" | "mercari" | "depop" | "whatnot" | "amazon" | "generic";
+export type PlatformId = "ebay" | "etsy" | "poshmark" | "mercari" | "depop" | "whatnot" | "amazon" | "tiktok" | "shopify" | "paypal" | "generic";
 
 /**
  * Where a cent went. Every row's parts must add up to its effect on the
@@ -39,6 +39,8 @@ export interface Txn {
   kind: "sale" | "refund" | "cost" | "movement" | "other";
   date: string;
   orderId: string;
+  /** Tells apart two shops that use the same order numbers. */
+  group?: string;
   title: string;
   sku: string;
   qty: number;
@@ -82,6 +84,8 @@ export interface ParsedFile {
   cancelled: Array<{ key: string; date: string; item: Cents; shipping: Cents; tax: Cents }>;
   /** Date range the report says it covers, when it says so. */
   range?: { from: string; to: string };
+  /** When the file was saved, to tell the newer of two downloads. */
+  savedAt?: number;
 }
 
 export interface ParseOptions {

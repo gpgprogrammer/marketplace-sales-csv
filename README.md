@@ -1,6 +1,6 @@
 # marketplace-sales-csv
 
-Reads the sales files US sellers download from eBay, Etsy, Poshmark, Mercari, Depop, Whatnot and Amazon, and turns each row into the same shape. Amounts are whole cents. No dependencies.
+Reads the sales files US sellers download from eBay, Etsy, Poshmark, Mercari, Depop, Whatnot, Amazon, TikTok Shop, Shopify and PayPal, and turns each row into the same shape. Amounts are whole cents. No dependencies.
 
 It's the file reader behind [MatchMyK](https://matchmyk.vercel.app), a free tool that shows why a 1099-K doesn't match what reached your bank.
 
@@ -76,9 +76,34 @@ Payments > Reports Repository > Transaction
 - Tax is added in columns such as `product sales tax` and taken out in `marketplace withheld tax`.
 - The settlement flat file is a different report that splits each order over many rows. This doesn't read it.
 
+### TikTok Shop: Orders export
+Seller Center > Orders > Manage orders > Export
+
+- A row of column descriptions sits under the header row.
+- **Shipping columns repeat on every item of an order.** Count them once.
+- Rows with no `Paid Time` were never paid.
+- There are no fees or payouts in it. The file gets a `no-fees` warning.
+
+### Shopify: Payments transactions
+Finance > Payouts > View transactions > Export
+
+- Only sales paid through Shopify Payments are here.
+- Sales tax isn't split out. The file gets a `tax-inside` warning.
+- **`adjustment` means several things:** chargeback fees, credits and Capital loan repayments all use it. The amount goes into `unclassified` with a warning, because repaying a loan isn't an expense.
+
+### PayPal: Activity report
+Activity > Statements > Custom > Activity report
+
+- **Nothing says which payments were for goods and services.** The reader leaves out payments with no fee, which is how friends-and-family money looks, and says how many there were.
+- A refund points to its sale through `Reference Txn ID`.
+- Reversals go both ways. "Reversal of ACH withdrawal transaction" is a bank transfer that bounced, not a refund.
+- "Tax withholding to IRS" contains the word "hold". It isn't one.
+
+The readers for TikTok Shop, Shopify and PayPal follow published column names and have been tested on made-up rows only. If your file doesn't add up, please open an issue.
+
 ## Dates
 
-Dates are kept exactly as printed. Nothing is moved between time zones, because shifting a December 31 sale by a few hours can change its tax year.
+Dates are kept exactly as printed, because shifting a December 31 sale by a few hours can change its tax year. Shopify is the exception: it reports by UTC date, so its times are converted to UTC.
 
 ## Reporting a problem
 
