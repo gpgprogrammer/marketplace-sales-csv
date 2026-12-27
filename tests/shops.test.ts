@@ -33,6 +33,16 @@ describe("PayPal", () => {
   });
 });
 
+describe("a PayPal refund after a payment that was pending", () => {
+  it("is still a refund", () => {
+    const f = read("Date,Time,Name,Type,Status,Currency,Gross,Fee,Net,Transaction ID,Reference Txn ID",
+      "05/01/2026,10:00:00,,Website Payment,Pending,USD,100.00,0.00,100.00,S1,",
+      "05/02/2026,10:00:00,,Website Payment,Completed,USD,100.00,-3.98,96.02,S1,",
+      "05/03/2026,10:00:00,,Payment Refund,Completed,USD,-100.00,0.00,-100.00,R1,S1");
+    expect(total(f, "refund")).toBe(-10_000);
+  });
+});
+
 describe("TikTok Shop", () => {
   const head = "Order ID,Order Status,SKU ID,Seller SKU,Product Name,Quantity,Sku Quantity of return,SKU Subtotal Before Discount,SKU Platform Discount,SKU Seller Discount,Original Shipping Fee,Shipping Fee Seller Discount,Taxes,Order Amount,Order Refund Amount,Paid Time,Cancelled Time";
   it("counts an order's shipping once and refunds the item that came back", () => {
@@ -41,5 +51,11 @@ describe("TikTok Shop", () => {
       "576000000000000001,Completed,2,b,Plate,1,1,30.00,0,0,5.00,0,0,55.00,30.00,03/02/2026 1:05:00 PM,");
     expect(total(f, "shipping")).toBe(500);
     expect(f.txns.map((t) => t.parts.refund ?? 0)).toEqual([0, -3_000]);
+  });
+  it("gives a returned item its full price when TikTok paid for the coupon", () => {
+    const f = read(head,
+      "576000000000000001,Completed,1,a,Mug,1,1,50.00,5.00,0,0,0,0,90.00,45.00,03/02/2026 1:05:00 PM,",
+      "576000000000000001,Completed,2,b,Plate,1,0,50.00,5.00,0,0,0,0,90.00,45.00,03/02/2026 1:05:00 PM,");
+    expect(f.txns.map((t) => t.parts.refund ?? 0)).toEqual([-5_000, 0]);
   });
 });

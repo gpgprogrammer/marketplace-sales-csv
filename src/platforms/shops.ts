@@ -64,10 +64,20 @@ export function parseTiktok(sheet: Sheet, t: Table): ParsedFile {
     // What went back to the buyer includes sales tax and leaves out TikTok's own coupon, so a whole refund is worth what the seller was paid.
     const whole = cancelled || (stated > 0 && stated >= (charged || paid));
     const items = goods.map((g, i) => Math.round(g * returned[i]));
-    const net = Math.min(paid, charged > tax ? Math.round((stated * (charged - tax)) / charged) : stated);
+    const came = sum(items);
+    // What the buyer gets back for the returned items, with or without the shipping. The file doesn't say if shipping was taxed, so allow for both.
+    const buyer = charged - tax - shipping;
+    const fits = (post: Cents) => {
+      const back = (came * buyer) / sum(goods);
+      const both = [back * (1 + tax / buyer) + post, (back + post) * (1 + tax / (buyer + shipping))];
+      return stated >= Math.min(...both) - 2 && stated <= Math.max(...both) + 2;
+    };
+    const post = came > 0 && buyer > 0 ? [0, shipping].find(fits) : undefined;
+    // Otherwise go by the share of the order that was paid back. TikTok pays for its own coupons, so the seller gives that share of those back too.
+    const net = Math.min(paid, charged > tax ? Math.round((stated * paid) / charged) : stated);
     // A returned item takes the refund first, and never more than was actually paid back.
-    const [first, rest] = [split(Math.min(net, sum(items)), items), split(Math.max(0, net - sum(items)), each.map((e, i) => e - items[i]))];
-    const refunds = whole ? each : first.map((f, i) => f + rest[i]);
+    const [first, rest] = [split(Math.min(net, came), items), split(Math.max(0, net - came), each.map((e, i) => e - items[i]))];
+    const refunds = whole ? each : post !== undefined ? items.map((v, i) => v + (i === 0 ? post : 0)) : first.map((f, i) => f + rest[i]);
     // Cancelled after New Year: the sale is on this year's form and the refund belongs to the next one.
     const undone = cancelled ? parseDate(t.text(rows[0].row, "cancelled time")) : null;
     const later = undone && undone.slice(0, 4) > date.slice(0, 4) ? undone : null;
@@ -218,7 +228,11 @@ export function parsePaypal(sheet: Sheet, t: Table): ParsedFile {
   const paid = new Map<string, { gross: Cents; free: boolean }>();
   for (const { row } of t.body()) {
     const gross = t.maybeMoney(row, "gross");
-    if (gross !== null && paypalType(t.text(row, "type")) === "payment") paid.set(t.text(row, "transaction id"), { gross, free: gross > 0 && t.money(row, "fee") === 0 });
+    if (gross === null || paypalType(t.text(row, "type")) !== "payment") continue;
+    const id = t.text(row, "transaction id");
+    // The fee only shows up once a payment completes, so a pending one says nothing about who sent it.
+    const settled = !t.text(row, "status") || SETTLED.test(t.text(row, "status"));
+    paid.set(id, { gross, free: !!paid.get(id)?.free || (settled && gross > 0 && t.money(row, "fee") === 0) });
   }
   for (const { row, line } of t.body()) {
     const type = t.text(row, "type");
