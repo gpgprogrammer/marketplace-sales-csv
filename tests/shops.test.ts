@@ -36,9 +36,9 @@ describe("PayPal", () => {
 describe("a PayPal refund after a payment that was pending", () => {
   it("is still a refund", () => {
     const f = read("Date,Time,Name,Type,Status,Currency,Gross,Fee,Net,Transaction ID,Reference Txn ID",
-      "05/01/2026,10:00:00,,Website Payment,Pending,USD,100.00,0.00,100.00,S1,",
+      "05/03/2026,10:00:00,,Payment Refund,Completed,USD,-100.00,0.00,-100.00,R1,S1",
       "05/02/2026,10:00:00,,Website Payment,Completed,USD,100.00,-3.98,96.02,S1,",
-      "05/03/2026,10:00:00,,Payment Refund,Completed,USD,-100.00,0.00,-100.00,R1,S1");
+      "05/01/2026,10:00:00,,Website Payment,Pending,USD,100.00,0.00,100.00,S1,");
     expect(total(f, "refund")).toBe(-10_000);
   });
 });
