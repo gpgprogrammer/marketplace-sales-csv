@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "target": "ES2022", "module": "CommonJS", "moduleResolution": "Node10", "ignoreDeprecations": "5.0", "lib": ["ES2022", "DOM"], "strict": true, "declaration": true, "outDir": "dist", "rootDir": "src", "skipLibCheck": true, "esModuleInterop": true },
+  "include": ["src"]
+}
