@@ -31,9 +31,10 @@ export function parseTiktok(sheet: Sheet, t: Table): ParsedFile {
   for (const r of t.body()) {
     const id = t.text(r.row, "order id");
     // TikTok puts a row of column descriptions under the headings.
-    if (!/\d{5,}/.test(id)) {
-      // 5.76E+17 is what Excel leaves of an 18-digit order number.
-      if (/^\d(\.\d+)?E\+\d+$/i.test(id)) short++;
+    // 5.76461E+17 is what Excel leaves of an 18-digit order number.
+    const cut = /^\d(\.\d+)?E\+?\d+$/i.test(id);
+    if (cut || !/\d{5,}/.test(id)) {
+      if (cut) short++;
       if (r.row.some((x) => x.trim())) c.skip("Report notes and blank rows");
       continue;
     }
@@ -63,7 +64,10 @@ export function parseTiktok(sheet: Sheet, t: Table): ParsedFile {
     // What went back to the buyer includes sales tax and leaves out TikTok's own coupon, so a whole refund is worth what the seller was paid.
     const whole = cancelled || (stated > 0 && stated >= (charged || paid));
     const items = goods.map((g, i) => Math.round(g * returned[i]));
-    const refunds = whole ? each : stated && sum(items) ? items : split(Math.min(paid, charged > tax ? Math.round((stated * (charged - tax)) / charged) : stated), each);
+    const net = Math.min(paid, charged > tax ? Math.round((stated * (charged - tax)) / charged) : stated);
+    // A returned item takes the refund first, and never more than was actually paid back.
+    const [first, rest] = [split(Math.min(net, sum(items)), items), split(Math.max(0, net - sum(items)), each.map((e, i) => e - items[i]))];
+    const refunds = whole ? each : first.map((f, i) => f + rest[i]);
     // Cancelled after New Year: the sale is on this year's form and the refund belongs to the next one.
     const undone = cancelled ? parseDate(t.text(rows[0].row, "cancelled time")) : null;
     const later = undone && undone.slice(0, 4) > date.slice(0, 4) ? undone : null;
@@ -268,7 +272,6 @@ export function parsePaypal(sheet: Sheet, t: Table): ParsedFile {
       put("transfer");
     } else if (what === "undo" && undoes?.free) {
       // The payment was left out, so giving it back is too.
-      free.total += gross;
       c.skip("Payments with no PayPal fee, usually from friends and family");
       continue;
     } else if (what === "undo" && gross > 0 && (undoes ? undoes.gross < 0 : !/cancel/i.test(type))) {
@@ -315,6 +318,7 @@ export function parsePaypal(sheet: Sheet, t: Table): ParsedFile {
       row: line,
     });
   }
+  c.out.leftOut = [...paid].filter(([, x]) => x.free).map(([id]) => id);
   if (free.n) c.issue({ level: "warn", code: "personal", message: `${free.n.toLocaleString("en-US")} payment${free.n > 1 ? "s" : ""} (${formatCents(free.total)}) had no PayPal fee. That’s how money from friends and family looks, and it isn’t on a 1099-K, so we left ${free.n > 1 ? "them" : "it"} out.` });
   if (foreign.size) c.issue({ level: "warn", code: "currency", message: `Payments in ${[...foreign].join(", ")} were left out. If PayPal changed that money into dollars, the dollar amount is under “Needs a look”.` });
   return c.done();

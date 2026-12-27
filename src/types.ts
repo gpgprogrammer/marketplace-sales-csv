@@ -82,6 +82,8 @@ export interface ParsedFile {
   skipped: Record<string, number>;
   /** Cancelled orders, kept apart because some 1099-K forms still count them. */
   cancelled: Array<{ key: string; date: string; item: Cents; shipping: Cents; tax: Cents }>;
+  /** Payments we left out, so a refund of one in another file is left out too. */
+  leftOut?: string[];
   /** Date range the report says it covers, when it says so. */
   range?: { from: string; to: string };
   /** When the file was saved, to tell the newer of two downloads. */
