@@ -101,7 +101,7 @@ export function saleState(sale: Txn, shares: Share[] = [], until = "9999"): Sale
  * What a sale made, or null while its cost is missing. `used` is the part of the cost counted this year,
  * which is nothing for an item that came back.
  */
-export function saleProfit(s: SaleState, paid: Cents | undefined, used: Cents | undefined, byItem: boolean): Cents | null {
-  const cost = byItem ? used || (paid === undefined && !s.returnedOn ? null : 0) : paid ?? null;
+export function saleProfit(s: SaleState, paid: Cents | undefined, used: Cents | undefined, byItem: boolean, cameBack = s.returnedOn !== null): Cents | null {
+  const cost = byItem ? used || (paid === undefined && !cameBack ? null : 0) : cameBack ? 0 : paid ?? null;
   return cost === null ? null : s.sold - s.refunded - s.taxBack + s.fees - cost;
 }
