@@ -68,6 +68,8 @@ export interface SaleState {
   fees: Cents;
   /** The day refunds reached the whole price, if they did. */
   refundedOn: string | null;
+  /** The day refunds reached the item's price. The seller may have kept the shipping, but the item normally came back. */
+  returnedOn: string | null;
 }
 
 /** Where a sale ended up once its refunds and fees are counted, up to a given day. */
@@ -77,7 +79,9 @@ export function saleState(sale: Txn, shares: Share[] = [], until = "9999"): Sale
   let back = 0;
   let refunded = 0;
   let fees = 0;
+  const item = sold - (sale.parts.shipping ?? 0);
   let refundedOn: string | null = null;
+  let returnedOn: string | null = null;
   const rows = [{ row: sale, parts: sale.parts }, ...shares].filter((s) => s.row.date <= until).sort((a, b) => a.row.date.localeCompare(b.row.date));
   for (const s of rows) {
     fees += pick(s.parts, ...SELLING);
@@ -87,6 +91,17 @@ export function saleState(sale: Txn, shares: Share[] = [], until = "9999"): Sale
     // A dispute the seller wins gives the money back, so this can go either way.
     if (sold > 0 && refunded >= sold) refundedOn ??= s.row.date;
     else refundedOn = null;
+    if (item > 0 && refunded >= item) returnedOn ??= s.row.date;
+    else returnedOn = null;
   }
-  return { sold, refunded, taxBack: back - refunded, fees, refundedOn };
+  return { sold, refunded, taxBack: back - refunded, fees, refundedOn, returnedOn };
+}
+
+/**
+ * What a sale made, or null while its cost is missing. `used` is the part of the cost counted this year,
+ * which is nothing for an item that came back.
+ */
+export function saleProfit(s: SaleState, paid: Cents | undefined, used: Cents | undefined, byItem: boolean): Cents | null {
+  const cost = byItem ? used || (paid === undefined && !s.returnedOn ? null : 0) : paid ?? null;
+  return cost === null ? null : s.sold - s.refunded - s.taxBack + s.fees - cost;
 }

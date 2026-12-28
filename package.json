@@ -1,6 +1,6 @@
 {
   "name": "marketplace-sales-csv",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Reads the sales files US sellers download from eBay, Etsy, Poshmark, Mercari, Depop, Whatnot, Amazon, TikTok Shop, Shopify and PayPal into one shape, in cents.",
   "license": "MIT",
   "homepage": "https://matchmyk.vercel.app",

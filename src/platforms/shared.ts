@@ -7,6 +7,20 @@ export const add = (parts: Parts, bucket: Bucket, value: Cents): void => {
 
 export const partsTotal = (parts: Parts): Cents => sum(Object.values(parts) as number[]);
 
+/** Excel shortens long numbers when it saves a CSV, so 385000001234 comes back as 3.85E+11. Both read the same here. */
+export const sameId = (s: string): string => (/^\d{12,}$|^\d(\.\d+)?E\+\d+$/i.test(s) ? Number(s).toExponential(5) : s);
+
+/** 2:05 PM, 14:05 and Excel's 0.586806 are the same time. */
+export function clock(s: string): string {
+  const show = (h: number, m: number) => `${h}:${String(m).padStart(2, "0")}`;
+  if (/^0?\.\d+$/.test(s)) {
+    const n = Math.floor(Number(s) * 1440 + 0.02);
+    return show(Math.floor(n / 60), n % 60);
+  }
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?/i.exec(s);
+  return m ? show(m[3] ? (Number(m[1]) % 12) + (/p/i.test(m[3]) ? 12 : 0) : Number(m[1]), Number(m[2])) : s;
+}
+
 export class Collector {
   readonly out: ParsedFile;
   private seen = new Map<string, number>();

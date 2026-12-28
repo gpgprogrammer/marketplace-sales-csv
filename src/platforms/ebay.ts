@@ -2,7 +2,7 @@ import { parseDate } from "../dates";
 import { sum, type Cents } from "../money";
 import { Table } from "../table";
 import type { Bucket, ParsedFile, Parts, Sheet } from "../types";
-import { add, Collector } from "./shared";
+import { add, Collector, sameId } from "./shared";
 
 const REQUIRED = ["type", "net amount", "order number", "gross transaction amount"];
 const FEES = ["final value fee - fixed", "final value fee - variable", "regulatory operating fee", "very high item not as described fee", "below standard performance fee", "international fee", "deposit processing fee"];
@@ -156,7 +156,7 @@ export function parseEbay(sheet: Sheet, t: Table): ParsedFile {
     }
     const payoutId = t.text(row, "payout id");
     c.push({
-      identity: [kindKey, date, orderId, t.text(row, "transaction id"), t.text(row, "item id"), t.text(row, "reference id"), kindKey.includes("payout") ? payoutId : "", net, gross, description].join("~"),
+      identity: [kindKey, date, orderId, sameId(t.text(row, "transaction id")), sameId(t.text(row, "item id")), sameId(t.text(row, "reference id")), kindKey.includes("payout") ? sameId(payoutId) : "", net, gross, description].join("~"),
       kind,
       date,
       orderId,

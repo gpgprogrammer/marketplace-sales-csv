@@ -21,13 +21,14 @@ const PARSERS: Array<{ id: PlatformId; match: (s: Sheet) => Table | null; parse:
 ];
 
 /** Files sellers often grab by mistake, with where to find the right one. */
-const LOOKALIKES: Array<{ test: (h: Set<string>) => boolean; message: string }> = [
+const LOOKALIKES: Array<{ test: (h: Set<string>) => boolean; message: string; list?: true }> = [
   { test: (h) => h.has("sales record number") && h.has("buyer username"), message: "This is eBay's Orders report. It has no fees or payouts. Download the Transaction report instead: Seller Hub, Payments, Reports." },
   { test: (h) => h.has("sale date") && h.has("order id") && h.has("card processing fees"), message: "This is Etsy's Sold Orders file. It leaves out ads, listing fees and deposits. Download the monthly statement CSVs instead: Shop Manager, Finances, Monthly statements." },
+  { test: (h) => h.has("payment id") && h.has("gross amount") && h.has("posted gross"), message: "This is Etsy's Payments Sales file. Etsy says its Gross column adds up to your form, but it has no ads, listing fees or deposits. Use the monthly statement CSVs as well: Shop Manager, Finances, Monthly statements.", list: true },
   { test: (h) => h.has("settlement - id") || h.has("settlement-id"), message: "This is Amazon's settlement flat file. Download the Transaction report instead: Payments, Reports Repository, Transaction." },
 ];
 
-export function parseSheet(sheet: Sheet, options: ParseOptions = {}): ParsedFile | { unknown: true; hint?: string } {
+export function parseSheet(sheet: Sheet, options: ParseOptions = {}): ParsedFile | { unknown: true; hint?: string; list?: true } {
   for (const p of PARSERS) {
     const table = p.match(sheet);
     if (table) return p.parse(sheet, table, options);
@@ -35,7 +36,7 @@ export function parseSheet(sheet: Sheet, options: ParseOptions = {}): ParsedFile
   for (const row of sheet.rows.slice(0, 40)) {
     const set = new Set(row.map((x) => x.replace(/^\ufeff/, "").trim().toLowerCase()));
     const hit = LOOKALIKES.find((l) => l.test(set));
-    if (hit) return { unknown: true, hint: hit.message };
+    if (hit) return { unknown: true, hint: hit.message, ...(hit.list && { list: hit.list }) };
   }
   return { unknown: true };
 }

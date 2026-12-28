@@ -13,6 +13,13 @@ describe("the sample shop", () => {
     const net = files.filter((f) => f.platform === p).flatMap((f) => f.txns).filter((t) => t.kind !== "movement").reduce((n, t) => n + t.net, 0);
     expect(net).toBe(shop.truth[p].net);
   });
+  it("gives a copy saved from Excel the same keys, so it isn't counted twice", () => {
+    const text = shop.files[0].text;
+    const short = text.replace(/\b\d{12}\b/g, (n) => Number(n).toExponential(5).replace(/\.?0+e/, "e").toUpperCase());
+    expect(short).not.toBe(text);
+    const keys = (t: string) => (readSalesCsv("ebay.csv", t) as ParsedFile).txns.map((x) => x.key);
+    expect(keys(short)).toEqual(keys(text));
+  });
   it("says when it doesn't know a file", () => expect(readSalesCsv("x.csv", "a,b\n1,2")).toEqual({ unknown: true }));
   it("points to the right report when given the wrong one", () => expect(readSalesCsv("orders.csv", "Sales Record Number,Buyer Username\n1,2")).toMatchObject({ unknown: true, hint: expect.stringContaining("Transaction report") }));
 });

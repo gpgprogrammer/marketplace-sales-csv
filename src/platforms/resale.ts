@@ -2,7 +2,7 @@ import { parseDate } from "../dates";
 import { formatCents, type Cents } from "../money";
 import { Table } from "../table";
 import type { ParsedFile, ParseOptions, Parts, Sheet } from "../types";
-import { add, Collector } from "./shared";
+import { add, clock, Collector } from "./shared";
 
 /* ---------- Poshmark sales report ---------- */
 export const matchPoshmark = (s: Sheet): Table | null =>
@@ -76,7 +76,7 @@ export function parseMercari(sheet: Sheet, t: Table): ParsedFile {
     const price = t.money(row, "item price");
     const buyerShip = t.money(row, "buyer shipping fee");
     const tax = t.money(row, "sales tax charged to buyer");
-    const identity = [id, t.text(row, "sold date")].join("~");
+    const identity = [id, parseDate(t.text(row, "sold date")) ?? t.text(row, "sold date")].join("~");
     if (/cancel/.test(status)) {
       const when = parseDate(t.text(row, "canceled date", "cancelled date")) ?? parseDate(t.text(row, "sold date"));
       const n = (undone.get(identity) ?? 0) + 1;
@@ -174,7 +174,7 @@ export function parseDepop(sheet: Sheet, t: Table, options: ParseOptions = {}): 
     } else add(parts, "refund", -back);
     const net = Object.values(parts).reduce((a, b) => a + (b ?? 0), 0);
     c.push({
-      identity: [date, t.text(row, "time of sale"), t.text(row, "buyer").length, t.text(row, "description").slice(0, 80), price, buyerShip].join("~"),
+      identity: [date, clock(t.text(row, "time of sale")), t.text(row, "buyer").length, t.text(row, "description").slice(0, 80), price, buyerShip].join("~"),
       kind: "sale",
       date,
       orderId: "",

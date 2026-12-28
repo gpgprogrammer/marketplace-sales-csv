@@ -15,6 +15,8 @@ export interface SampleShop {
   /** What this shop's 1099-K forms say. */
   forms: { ebay: Cents; etsy: Cents; mercari: Cents };
   etsyMonthly: Cents[];
+  /** What each fully refunded eBay order sold for, oldest first. */
+  ebayBack: Cents[];
   truth: Record<"ebay" | "etsy" | "mercari", { gross: Cents; net: Cents; payouts: Cents }>;
 }
 
@@ -46,6 +48,7 @@ export function buildSampleShop(year = 2026, options: { dropEtsyMonth?: number }
   /* eBay: one Transaction report for the year, newest first. */
   const H = ["Transaction creation date", "Type", "Order number", "Legacy order ID", "Buyer username", "Buyer name", "Ship to city", "Ship to province/region/state", "Ship to zip", "Ship to country", "Net amount", "Payout currency", "Payout date", "Payout ID", "Payout method", "Payout status", "Reason for hold", "Item ID", "Transaction ID", "Item title", "Custom label", "Quantity", "Item subtotal", "Shipping and handling", "Seller collected tax", "eBay collected tax", "Final Value Fee - fixed", "Final Value Fee - variable", "Regulatory operating fee", 'Very high "item not as described" fee', "Below standard performance fee", "International fee", "Charity donation", "Deposit processing fee", "Gross transaction amount", "Transaction currency", "Exchange rate", "Reference ID", "Description"];
   const ebay: string[][] = [];
+  const ebayBack: Cents[] = [];
   const line = (o: Record<string, string>) => ebay.push(H.map((h) => o[h] ?? "--"));
   const d = (m: number, day: number) => `${MON[m - 1]} ${day}, ${year}`;
   let serial = 1000;
@@ -79,6 +82,7 @@ export function buildSampleShop(year = 2026, options: { dropEtsyMonth?: number }
         const back = Math.round(-variable * 0.98);
         line({ "Transaction creation date": d(m, Math.min(last, day + 1)), Type: "Refund", "Order number": order, "Net amount": toDecimal(-gross + back), "Payout currency": "USD", "Item ID": String(385000000000 + serial), "Item title": title, "Final Value Fee - variable": toDecimal(back), "Gross transaction amount": toDecimal(-gross), "Transaction currency": "USD", "Reference ID": `R${serial}` });
         balance += -gross + back;
+        ebayBack.push(gross);
       }
     }
     line({ "Transaction creation date": d(m, 2), Type: "Other fee", "Net amount": "-27.95", "Payout currency": "USD", "Gross transaction amount": "-27.95", "Transaction currency": "USD", "Reference ID": `S${m}`, Description: "Store subscription fee" });
@@ -161,5 +165,5 @@ export function buildSampleShop(year = 2026, options: { dropEtsyMonth?: number }
   merc.push(["Totals:", ...Array(17).fill("")].join(","), `Report generated on ${us(12, 31)}`);
   files.push({ name: `Mercari-Sales-Report-${year}.csv`, text: [MH.join(","), ...merc].join("\n") });
 
-  return { files, forms: { ebay: truth.ebay.gross, etsy: truth.etsy.gross, mercari: truth.mercari.gross }, etsyMonthly, truth };
+  return { files, forms: { ebay: truth.ebay.gross, etsy: truth.etsy.gross, mercari: truth.mercari.gross }, etsyMonthly, ebayBack, truth };
 }
